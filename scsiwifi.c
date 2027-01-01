@@ -52,8 +52,8 @@
 
 #define INQUIRE_BUFFER_SIZE                 64
 
-#define NUM_TOKENS 11
-static char* CONFIG_TOKENS[NUM_TOKENS] = {"DEVICE","DEVICEID","PRIORITY","MODE","AUTOCONNECT","SSID","KEY","DATASIZE","DEBUG","AGGRESSIVE","MULTICAST"};
+#define NUM_TOKENS 12
+static char* CONFIG_TOKENS[NUM_TOKENS] = {"DEVICE","DEVICEID","PRIORITY","MODE","AUTOCONNECT","SSID","KEY","DATASIZE","DEBUG","AGGRESSIVE","MULTICAST","KEEPAWAKE"};
 
 // Prepares the SCSI command and resets some of the result values
 #define SCSI_PREPCMD(device, cmd, sub, a, b, c, d) \
@@ -211,6 +211,7 @@ void SCSIWifi_defaultSettings(struct ScsiDaynaSettings* settings) {
 	settings->maxDataSize = 8192;
 	settings->aggressive = 0;
 	settings->multicast = 0;
+	settings->keepAwake = 0;
 }
 
 // Loads settings from the ENV, returns 0 if the settings were bad and defaults were setup
@@ -257,6 +258,12 @@ LONG SCSIWifi_loadSettings(void *utilityBase, void* dosBase, struct ScsiDaynaSet
 							case 8: settings->debug = _atos(value) != 0; break;
 							case 9: settings->aggressive = _atos(value) != 0; break;
 							case 10: settings->multicast = _atos(value) != 0; break;
+							case 11: settings->keepAwake = _atous(value);
+									if (settings->keepAwake) {
+										if (settings->keepAwake < 20) settings->keepAwake = 20;
+										if (settings->keepAwake > 1000) settings->keepAwake = 1000;
+									}
+									break;
                         }
                         break;
                     }
@@ -302,6 +309,7 @@ LONG SCSIWifi_saveSettings(struct DosBase *dosBase, struct ScsiDaynaSettings* se
 				case 8:  _ustoa(settings->debug, tmp);  if (!FPuts(fh, tmp)) good = 0; break;
 				case 9:  _ustoa(settings->aggressive, tmp);  if (!FPuts(fh, tmp)) good = 0; break;
 				case 10: _ustoa(settings->multicast, tmp);  if (!FPuts(fh, tmp)) good = 0; break;
+				case 11: _ustoa(settings->keepAwake, tmp);  if (!FPuts(fh, tmp)) good = 0; break;
             }
             if (!FPuts(fh, "\n")) good = 0;
         }

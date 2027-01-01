@@ -1156,6 +1156,12 @@ __saveds void frame_proc() {
 	struct timeval timeLastWifiCheck = {0UL,0UL};
 	struct timeval timeWifiCheck = {0UL,0UL};
 	USHORT lastWifiStatus = 1;    // assume OK, although this should get overwritten straight away
+	/* KEEPAWAKE: time of the last transmit, and the idle time allowed in microseconds
+	   (added up: no 32-bit multiply on a 68000 without a library call) */
+	struct timeval kaLast = {0UL,0UL};
+	ULONG kaMicros = 0;
+	USHORT kaSent = 0;
+	{ USHORT i; for (i = 0; i < settings->keepAwake; i++) kaMicros += 1000; }
 
 	D(("scsidayna_task: starting loop\n"));
 	while (!(recv & SIGBREAKF_CTRL_C) && !db->db_quit) {
@@ -1467,6 +1473,34 @@ __saveds void frame_proc() {
 					ior = nextwrite;
 				}
 				ReleaseSemaphore(&db->db_WriteListSem);
+				/* KEEPAWAKE: nothing to send and the radio idle for long enough - send one
+				   inert frame (local experimental EtherType 0x88B5, zero payload) so the
+				   adapter's Wi-Fi chip does not drop into power save */
+				if (kaMicros) {
+					kaSent = 0;
+					if (counter) kaLast = timeWifiCheck;
+					else {
+						ULONG ds = timeWifiCheck.tv_secs - kaLast.tv_secs;
+						LONG dm = (LONG)timeWifiCheck.tv_micro - (LONG)kaLast.tv_micro;
+						if (ds == 1) dm += 1000000L;
+						if (ds > 1 || dm < 0 || (ULONG)dm >= kaMicros) {
+							UBYTE *f = &packetData[2];
+							kaLast = timeWifiCheck;
+							memset(f, 0, 62);
+							f[1] = 60;
+							/* to our own address with the "locally administered" bit turned:
+							   nobody has it, so the access point neither sends the frame back
+							   to us (our own address: twice the air time, measured slower)
+							   nor to every station (broadcast) */
+							memcpy(f+2, HW_MAC, 6); f[2] ^= 0x02;
+							memcpy(f+8, HW_MAC, 6);
+							f[14] = 0x88; f[15] = 0xB5;
+							dataOut = f + 62;
+							counter = 1;
+							kaSent = 1;
+						}
+					}
+				}
 				// Now actually transmit them
 				if (counter) {
 					const USHORT totalSize = dataOut-packetData;
@@ -1490,7 +1524,7 @@ __saveds void frame_proc() {
 								DevTermIO(db, (struct IORequest *)(*req));								
 							}
 						}
-						db->db_DevStats.PacketsSent+=counter;
+						if (!kaSent) db->db_DevStats.PacketsSent+=counter;
 					}
 				}
 			} else {

@@ -95,6 +95,10 @@ struct ScsiDaynaSettings {
   // default: a BlueSCSI behind a GVP controller answered it with a status
   // gvpscsi.device stopped the machine for.
   UBYTE multicast;
+  // Keep the adapter's radio awake: with nothing else to send, one inert frame
+  // every this many milliseconds (20-1000; 0 = off, the default). A BlueSCSI's
+  // Wi-Fi chip runs in power save and then holds replies back for seconds.
+  USHORT keepAwake;
 };
 
 #ifdef __VBCC__

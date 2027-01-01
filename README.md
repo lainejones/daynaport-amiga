@@ -10,6 +10,12 @@ not in the original yet. Releases of the fork are on this repository's Releases 
 one optional key. The fork has been running on an Amiga 500 (GVP A530, BlueSCSI v2) and an Amiga 1200
 (DataFlyer SCSI+, ZuluSCSI) for months; it is built for the 68000 and runs on every CPU.
 
+- **1.10** (2026-12-31): `KEEPAWAKE=100` in `scsidayna.prefs` keeps the adapter's radio awake. A
+  BlueSCSI v2 leaves its Wi-Fi chip in power save, and the access point then holds packets for it
+  back: on an Amiga 500 a ping every quarter second had 13 replies a minute late by 2 to 3 seconds
+  (median 390 ms). With the key the driver sends one small inert frame whenever it has sent nothing
+  for that many milliseconds (AmigaNet mode only): 0 to 2 late replies a minute, median 26 ms. Off
+  without the key.
 - **1.9** (2026-10-24): the `daynawifi` Shell tool (below): the adapter's Wi-Fi status, a forced
   re-join for an adapter that still says "connected" after the router dropped it, and a scan.
   `InstallDayna` copies it to `C:`. The driver itself is unchanged.
@@ -107,6 +113,7 @@ where:
 - DATASIZE With the new Scsi firmware, you can bulk-transfer packet data upto this amount for increased speed (defaults to 8192, some devices might not support different sizes)
 - DEBUG 0/1 Causes a console window to appear to help debug issues with the driver, disable when sorted or it slows things down
 - MULTICAST 0/1 (fork, 1.6+) Gives the multicast groups a TCP/IP stack asks for to the adapter, so mDNS names resolve. Default 0.
+- KEEPAWAKE milliseconds (fork, 1.10+) 0 = off (default); 20 to 1000, 100 is a good value. With nothing else to send for that long, the driver sends one inert frame (EtherType 0x88B5, to an address nobody has) so the adapter's Wi-Fi chip stays out of power save and replies are not held back for seconds. Needs the AmigaNet firmware interface; costs about ten small SCSI writes a second while idle.
 - AGGRESSIVE 0/1 Enables agressive mode, driver run without 1ms wait - experimental - may scale with processor/priority
 
 ## Mode
